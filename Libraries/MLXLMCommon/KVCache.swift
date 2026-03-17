@@ -1449,10 +1449,10 @@ public func trimPromptCache(_ cache: [KVCache], numTokens: Int) -> Int {
 /// let result = try generate(promptTokens: suffix, cache: restoredCache, ...)
 /// ```
 public func deepCopyPromptCache(_ cache: [KVCache], model: any LanguageModel) -> [KVCache] {
-    let fresh = model.newCache(parameters: nil)
-    for (i, layer) in cache.enumerated() where i < fresh.count {
+    var fresh = model.newCache(parameters: nil)
+    for i in 0..<min(cache.count, fresh.count) {
         // Use additive identity (x + 0) to create a new MLXArray with the same data
-        fresh[i].state = layer.state.map { $0 + MLXArray(Float(0)) }
+        fresh[i].state = cache[i].state.map { $0 + MLXArray(Float(0)) }
     }
     eval(fresh.map { $0.state })
     return fresh
