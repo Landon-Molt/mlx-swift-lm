@@ -890,6 +890,42 @@ public func generate(
         didGenerate: didGenerate)
 }
 
+/// Generate tokens with a pre-filled KV cache.
+///
+/// Use this to skip re-processing a static prompt prefix. First prefill the cache
+/// with the prefix tokens via a forward pass, then call this with only the dynamic
+/// suffix tokens and the pre-filled cache.
+///
+/// - Parameters:
+///   - promptTokens: only the dynamic suffix tokens (not the full prompt)
+///   - cache: pre-filled KV cache containing the static prefix
+///   - parameters: generation parameters
+///   - model: the language model
+///   - tokenizer: tokenizer for decoding output
+///   - extraEOSTokens: additional stop tokens
+///   - didGenerate: token visitor callback
+/// - Returns: the generated output
+public func generate(
+    promptTokens: [Int], cache: [KVCache], parameters: GenerateParameters,
+    model: any LanguageModel, tokenizer: Tokenizer,
+    extraEOSTokens: Set<String>? = nil,
+    didGenerate: ([Int]) -> GenerateDisposition
+) throws -> GenerateResult {
+    let tokens = MLXArray(promptTokens)
+    let iterator = try TokenIterator(
+        prompt: tokens, model: model, cache: cache, parameters: parameters)
+
+    let input = LMInput(tokens: tokens)
+    let configuration = ModelConfiguration(id: "stand-in", extraEOSTokens: extraEOSTokens ?? [])
+    let context = ModelContext(
+        configuration: configuration, model: model, processor: StandInUserInputProcessor(),
+        tokenizer: tokenizer)
+
+    return generate(
+        input: input, context: context, iterator: iterator,
+        didGenerate: didGenerate)
+}
+
 /// Generate tokens from an ``LMInput`` and a ``ModelContext``.
 ///
 /// Prefer using ``generate(input:cache:parameters:context:)`` returning `AsyncStream<Generation>` instead.
